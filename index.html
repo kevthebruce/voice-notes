@@ -112,7 +112,7 @@
 
   <nav aria-label="Sections">
     <button type="button" data-tab="new" aria-current="page">Voice note</button>
-    <button type="button" data-tab="learned">What I've learned</button>
+    <button type="button" data-tab="feedback">Feedback</button>
     <button type="button" data-tab="settings">Settings</button>
   </nav>
 
@@ -147,6 +147,17 @@
       <div id="lessonsList"></div>
       <textarea id="newLesson" placeholder="e.g. When the client says 'the usual', it means a post on both Instagram and Facebook." style="margin-top:10px"></textarea>
       <div class="row end" style="margin-top:8px"><button type="button" class="btn" id="addLessonBtn">Add lesson</button></div>
+    </div>
+  </section>
+
+  <!-- FEEDBACK -->
+  <section id="tab-feedback" hidden>
+    <div class="panel">
+      <h3>Feedback</h3>
+      <p class="small muted" style="margin-top:0">What's working, what's annoying, what you'd love it to do. Write as much or as little as you like.</p>
+      <textarea id="feedbackText" style="min-height:160px" placeholder="Type your feedback here"></textarea>
+      <div class="row end" style="margin-top:8px"><button type="button" class="btn primary" id="feedbackBtn">Send</button></div>
+      <div id="feedbackStatus" style="margin-top:10px"></div>
     </div>
   </section>
 
@@ -188,7 +199,7 @@
   "use strict";
 
   // ---------- auto-update: load the newest version if this copy is out of date ----------
-  const APP_VERSION = "16";
+  const APP_VERSION = "17";
   fetch(location.pathname + "?check=" + Date.now(), { cache: "no-store" })
     .then((r) => r.text())
     .then((t) => {
@@ -294,7 +305,7 @@
     document.querySelectorAll("nav button").forEach((b) => {
       if (b.dataset.tab === name) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
     });
-    ["new", "learned", "settings"].forEach((t) => { $("tab-" + t).hidden = t !== name; });
+    ["new", "learned", "feedback", "settings"].forEach((t) => { $("tab-" + t).hidden = t !== name; });
     if (name === "learned") renderLearned();
     if (name === "settings") fillSettings();
     window.scrollTo(0, 0);
@@ -355,6 +366,7 @@
     fd.append("file", file, file.name || "voice-note.ogg");
     fd.append("words", JSON.stringify(activeWords().map((w) => w.text)));
     fd.append("lessons", JSON.stringify(activeLessons().map((l) => ({ id: l.id, text: l.text }))));
+    fd.append("client", settings.client || "");
     try {
       const data = await api(fd, true);
       if (!data.transcript) {
@@ -480,8 +492,7 @@
     }
     const addBox = el("textarea", { class: "notes", placeholder: "Missed something? Type it here in your own words", "aria-label": "Add a point" });
     acts.append(addBox, el("div", { class: "row", style: "margin-top:6px" },
-      el("button", { type: "button", class: "btn", onclick: () => addPoint(addBox.value) }, "+ Add point"),
-      (words.length || lessons.length) ? el("button", { type: "button", class: "btn", onclick: rerun }, "Read again with what I've learned") : null
+      el("button", { type: "button", class: "btn", onclick: () => addPoint(addBox.value) }, "+ Add point")
     ));
     area.append(acts);
 
@@ -579,7 +590,7 @@
     if (idx < 0) return;
     const removed = current.requests.splice(idx, 1)[0];
     markReplyStale(); saveCurrent(); renderResult();
-    askRemember("removed", strip(removed), "Not a real request");
+    toast("Removed");
   }
 
   function fixWord(wrong, right) {
@@ -784,6 +795,25 @@
     saveWords(); saveLessons();
     $("restoreText").value = ""; $("restoreBox").hidden = true;
     toast("Restored");
+  });
+
+  $("feedbackBtn").addEventListener("click", async () => {
+    const box = $("feedbackText");
+    const msg = box.value.trim();
+    const st = $("feedbackStatus");
+    st.replaceChildren();
+    if (!msg) { toast("Type something first."); return; }
+    const btn = $("feedbackBtn");
+    btn.disabled = true;
+    try {
+      await api({ action: "feedback", message: msg, version: APP_VERSION });
+      box.value = "";
+      st.append(notice("good", "Thanks, that's been sent."));
+    } catch (e) {
+      st.append(notice("error", e.message));
+    } finally {
+      btn.disabled = false;
+    }
   });
 
   // ---------- start ----------
