@@ -151,9 +151,7 @@
       <label class="field">Reply style<span>How draft replies should sound</span><textarea id="setStyle" placeholder="e.g. Warm and brief, numbered list, sign off with my first name"></textarea></label>
     </div>
     <div class="panel">
-      <h3>Access code</h3>
-      <label class="field">Access code<span>The code you were given when the app was set up</span><input type="password" id="setCode" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
-      <details class="small muted" style="margin:4px 0 12px"><summary>Advanced</summary><label class="field">Server address<input type="url" id="setUrl" autocomplete="off" autocapitalize="off" spellcheck="false"></label></details>
+      <details class="small muted" style="margin:0 0 12px"><summary>Advanced (not normally needed)</summary><label class="field">Server address<input type="url" id="setUrl" autocomplete="off" autocapitalize="off" spellcheck="false"></label><label class="field">Access code<input type="password" id="setCode" autocomplete="off" autocapitalize="off" spellcheck="false"></label></details>
       <div class="row">
         <button type="button" class="btn primary" id="saveSettingsBtn">Save</button>
         <button type="button" class="btn" id="testBtn">Test connection</button>
@@ -251,8 +249,8 @@
 
   // ---------- server ----------
   async function api(body, isForm) {
-    if (!settings.url || !settings.code) throw new Error("Add the access code in Settings first.");
-    const headers = { "x-access-code": settings.code };
+    if (!settings.url) throw new Error("The app isn't set up yet.");
+    const headers = settings.code ? { "x-access-code": settings.code } : {};
     if (!isForm) headers["Content-Type"] = "application/json";
     let res;
     try {
@@ -324,7 +322,6 @@
 
   async function processFile(file) {
     if (busy) return;
-    if (!settings.url || !settings.code) { showTab("settings"); setSettingsStatus("warn", "Add the access code first."); return; }
     if (file.size > 25 * 1024 * 1024) { setStatus(notice("error", "That file is over 25 MB, which is too big. Voice notes are usually much smaller, so check it's the right file.")); return; }
     busy = true;
     $("resultArea").replaceChildren();
@@ -712,6 +709,7 @@
     if (settings.url && !/^https:\/\//i.test(settings.url)) { setSettingsStatus("error", "The server address should start with https://"); return; }
     saveSettings(); renderHeader();
     setSettingsStatus("good", "Saved.");
+    setTimeout(() => showTab("new"), 700);
   });
   $("testBtn").addEventListener("click", async () => {
     readSettings();
@@ -740,9 +738,9 @@
 
   // ---------- start ----------
   renderHeader();
-  if (!settings.url || !settings.code) {
+  if (!settings.business) {
     showTab("settings");
-    setSettingsStatus("warn", "Welcome. Add your business details and access code, then tap Test connection.");
+    setSettingsStatus("warn", "Welcome. Add your business name and your client's name, then tap Save.");
   } else {
     renderResult();
   }
