@@ -188,7 +188,7 @@
   "use strict";
 
   // ---------- auto-update: load the newest version if this copy is out of date ----------
-  const APP_VERSION = "13";
+  const APP_VERSION = "14";
   fetch(location.pathname + "?check=" + Date.now(), { cache: "no-store" })
     .then((r) => r.text())
     .then((t) => {
@@ -428,11 +428,11 @@
 
   function aiPrompt(list) {
     const who = settings.client ? "my client " + settings.client : "a client";
-    return "I run a social media management business. " + who.charAt(0).toUpperCase() + who.slice(1) +
-      " sent me a WhatsApp voice note. Please help me action " + (list.length === 1 ? "this request" : "these requests") +
-      ". Suggest the steps, and draft any post copy or reply to the client that I need. UK English.\n\n" +
-      "Tone for anything written to the client: " + (settings.style || DEFAULT_TONE) + "\n\n" +
-      (list.length === 1 ? "The request:\n" : "The requests:\n") + list.map(pointText).join("\n\n") +
+    return "I run a social media management business. Below is the context of a WhatsApp voice note from " + who +
+      ", the points it raised and my notes.\n\n" +
+      "Please don't try to resolve everything at once. Ask me questions, one or two at a time, to help me work through these points calmly and decide what to do. " +
+      "When we get to anything I'll send the client, follow this tone: " + (settings.style || DEFAULT_TONE) + " Use UK English.\n\n" +
+      (list.length === 1 ? "The point:\n" : "The points:\n") + list.map(pointText).join("\n\n") +
       "\n\nWhat the client said in full:\n\"" + current.transcript + "\"";
   }
 
@@ -488,7 +488,7 @@
     if (current.requests.length) {
       area.append(el("div", { class: "panel" },
         el("button", { type: "button", class: "btn primary big", onclick: () => copyText(aiPrompt(current.requests)) }, "Copy all for ChatGPT or Claude"),
-        el("p", { class: "small muted", style: "margin:10px 0 0", text: "Copies every point with your notes and what the client said. Paste it into ChatGPT or Claude and it will help you action them." }),
+        el("p", { class: "small muted", style: "margin:10px 0 0", text: "Copies the message, the points and your notes. Paste it into ChatGPT or Claude and it will ask you questions to help you work through them calmly." }),
         toneBox()
       ));
     }
