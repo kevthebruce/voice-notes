@@ -186,7 +186,7 @@
   "use strict";
 
   // ---------- auto-update: load the newest version if this copy is out of date ----------
-  const APP_VERSION = "10";
+  const APP_VERSION = "11";
   fetch(location.pathname + "?check=" + Date.now(), { cache: "no-store" })
     .then((r) => r.text())
     .then((t) => {
@@ -506,7 +506,6 @@
       meta ? el("div", { class: "small muted", text: meta }) : null,
       r.details ? el("div", { class: "small", text: r.details }) : null,
       r.assets ? el("div", { class: "small", text: "Needs: " + r.assets }) : null,
-      r.check ? el("div", { class: "small ask", text: "Ask: " + r.check }) : null,
       notes,
       el("div", { class: "row action-links" },
         el("button", { type: "button", class: "btn link", onclick: () => copyText(aiPrompt([r])) }, "Copy for AI"),
