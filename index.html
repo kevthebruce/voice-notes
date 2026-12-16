@@ -188,7 +188,7 @@
   "use strict";
 
   // ---------- auto-update: load the newest version if this copy is out of date ----------
-  const APP_VERSION = "15";
+  const APP_VERSION = "16";
   fetch(location.pathname + "?check=" + Date.now(), { cache: "no-store" })
     .then((r) => r.text())
     .then((t) => {
@@ -516,7 +516,6 @@
   }
 
   function renderAction(r, i) {
-    const meta = [r.platform, r.timing].filter(Boolean).join(" · ");
     const notes = el("textarea", { class: "notes", placeholder: "Your notes: what you'll do, anything to add…", "aria-label": "Your notes on this point" });
     notes.value = r.notes || "";
     notes.addEventListener("input", () => { r.notes = notes.value; saveCurrent(); });
@@ -525,9 +524,6 @@
         el("div", { class: "action-title", text: r.title || "Point" }),
         el("button", { type: "button", class: "remove-x", "aria-label": "Not needed", title: "Not needed", onclick: () => removeRequest(r.id) }, "✕")
       ),
-      meta ? el("div", { class: "small muted", text: meta }) : null,
-      r.details ? el("div", { class: "small", text: r.details }) : null,
-      r.assets ? el("div", { class: "small", text: "Needs: " + r.assets }) : null,
       notes
     );
   }
