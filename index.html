@@ -98,6 +98,8 @@
   .ask { color: var(--warn); font-weight: 600; }
   .action-links .btn.link { padding: 4px 2px; font-size: 14px; }
   textarea.notes { min-height: 64px; margin-top: 8px; font-size: 15px; }
+  .action-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+  .remove-x { border: 0; background: transparent; color: var(--quiet); font-size: 18px; line-height: 1; padding: 2px 6px; cursor: pointer; flex: none; }
   input[type="file"] { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
 </style>
 </head>
@@ -186,7 +188,7 @@
   "use strict";
 
   // ---------- auto-update: load the newest version if this copy is out of date ----------
-  const APP_VERSION = "11";
+  const APP_VERSION = "12";
   fetch(location.pathname + "?check=" + Date.now(), { cache: "no-store" })
     .then((r) => r.text())
     .then((t) => {
@@ -502,16 +504,14 @@
     notes.value = r.notes || "";
     notes.addEventListener("input", () => { r.notes = notes.value; saveCurrent(); });
     return el("li", { class: "action" },
-      el("div", { class: "action-title", text: r.title || "Point" }),
+      el("div", { class: "action-head" },
+        el("div", { class: "action-title", text: r.title || "Point" }),
+        el("button", { type: "button", class: "remove-x", "aria-label": "Not needed", title: "Not needed", onclick: () => removeRequest(r.id) }, "✕")
+      ),
       meta ? el("div", { class: "small muted", text: meta }) : null,
       r.details ? el("div", { class: "small", text: r.details }) : null,
       r.assets ? el("div", { class: "small", text: "Needs: " + r.assets }) : null,
-      notes,
-      el("div", { class: "row action-links" },
-        el("button", { type: "button", class: "btn link", onclick: () => copyText(aiPrompt([r])) }, "Copy for AI"),
-        el("button", { type: "button", class: "btn link", onclick: () => openEditor(r.id) }, "Edit"),
-        el("button", { type: "button", class: "btn link danger", onclick: () => removeRequest(r.id) }, "Not needed")
-      )
+      notes
     );
   }
 
