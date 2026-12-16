@@ -199,7 +199,7 @@
   "use strict";
 
   // ---------- auto-update: load the newest version if this copy is out of date ----------
-  const APP_VERSION = "17";
+  const APP_VERSION = "18";
   fetch(location.pathname + "?check=" + Date.now(), { cache: "no-store" })
     .then((r) => r.text())
     .then((t) => {
@@ -816,6 +816,21 @@
     }
   });
 
+  // ---------- what's new (shown once after each update) ----------
+  const WHATS_NEW = "There's now a Feedback tab: tell me what's working, what isn't, and what you'd like it to do. The points are simpler too.";
+  function showWhatsNew() {
+    let seen = null;
+    try { seen = localStorage.getItem("vn_seen_version"); } catch (e) { /* ignore */ }
+    const markSeen = () => { try { localStorage.setItem("vn_seen_version", APP_VERSION); } catch (e) { /* ignore */ } };
+    if (!settings.business) { markSeen(); return; }
+    if (seen === APP_VERSION || !WHATS_NEW) return;
+    const card = el("div", { class: "notice good", role: "status" },
+      el("strong", { text: "Updated: " }), WHATS_NEW,
+      el("div", { class: "row end", style: "margin-top:8px" },
+        el("button", { type: "button", class: "btn", onclick: () => { markSeen(); card.remove(); } }, "Got it")));
+    $("tab-new").prepend(card);
+  }
+
   // ---------- start ----------
   renderHeader();
   if (!settings.business) {
@@ -823,6 +838,7 @@
     setSettingsStatus("warn", "Welcome. Add your business name and your client's name, then tap Save.");
   } else {
     renderResult();
+    showWhatsNew();
   }
 })();
 </script>
