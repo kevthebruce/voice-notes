@@ -184,6 +184,21 @@
 (function () {
   "use strict";
 
+  // ---------- auto-update: load the newest version if this copy is out of date ----------
+  const APP_VERSION = "8";
+  fetch(location.pathname + "?check=" + Date.now(), { cache: "no-store" })
+    .then((r) => r.text())
+    .then((t) => {
+      const parts = t.split('const APP_VERSION = "');
+      const latest = parts.length > 1 ? parts[1].split('"')[0] : APP_VERSION;
+      const key = "vn_reloaded_" + latest;
+      if (latest !== APP_VERSION && !sessionStorage.getItem(key)) {
+        sessionStorage.setItem(key, "1");
+        location.replace(location.pathname + "?v=" + latest);
+      }
+    })
+    .catch(() => {});
+
   // ---------- storage ----------
   const store = {
     get(key, fallback) {
