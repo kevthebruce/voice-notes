@@ -151,9 +151,9 @@
       <label class="field">Reply style<span>How draft replies should sound</span><textarea id="setStyle" placeholder="e.g. Warm and brief, numbered list, sign off with my first name"></textarea></label>
     </div>
     <div class="panel">
-      <h3>Connection</h3>
-      <label class="field">Server address<span>From the setup steps</span><input type="url" id="setUrl" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://….supabase.co/functions/v1/voice-notes"></label>
-      <label class="field">Access code<span>From the setup steps</span><input type="password" id="setCode" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+      <h3>Access code</h3>
+      <label class="field">Access code<span>The code you were given when the app was set up</span><input type="password" id="setCode" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+      <details class="small muted" style="margin:4px 0 12px"><summary>Advanced</summary><label class="field">Server address<input type="url" id="setUrl" autocomplete="off" autocapitalize="off" spellcheck="false"></label></details>
       <div class="row">
         <button type="button" class="btn primary" id="saveSettingsBtn">Save</button>
         <button type="button" class="btn" id="testBtn">Test connection</button>
@@ -193,7 +193,9 @@
     }
   };
 
+  const DEFAULT_URL = "https://pmrnfhjrrnholxxegrvb.supabase.co/functions/v1/voice-notes";
   let settings = store.get("vn_settings", { business: "", client: "", style: "", url: "", code: "" });
+  if (!settings.url) settings.url = DEFAULT_URL;
   let words = store.get("vn_words", []);      // {id, text, on}
   let lessons = store.get("vn_lessons", []);  // {id, text, on}
   let current = store.get("vn_current", null);
@@ -249,7 +251,7 @@
 
   // ---------- server ----------
   async function api(body, isForm) {
-    if (!settings.url || !settings.code) throw new Error("Add the server address and access code in Settings first.");
+    if (!settings.url || !settings.code) throw new Error("Add the access code in Settings first.");
     const headers = { "x-access-code": settings.code };
     if (!isForm) headers["Content-Type"] = "application/json";
     let res;
@@ -322,7 +324,7 @@
 
   async function processFile(file) {
     if (busy) return;
-    if (!settings.url || !settings.code) { showTab("settings"); setSettingsStatus("warn", "Add the server address and access code first."); return; }
+    if (!settings.url || !settings.code) { showTab("settings"); setSettingsStatus("warn", "Add the access code first."); return; }
     if (file.size > 25 * 1024 * 1024) { setStatus(notice("error", "That file is over 25 MB, which is too big. Voice notes are usually much smaller, so check it's the right file.")); return; }
     busy = true;
     $("resultArea").replaceChildren();
@@ -702,7 +704,7 @@
     settings.business = $("setBusiness").value.trim();
     settings.client = $("setClient").value.trim();
     settings.style = $("setStyle").value.trim();
-    settings.url = $("setUrl").value.trim();
+    settings.url = $("setUrl").value.trim() || DEFAULT_URL;
     settings.code = $("setCode").value.trim();
   }
   $("saveSettingsBtn").addEventListener("click", () => {
@@ -740,7 +742,7 @@
   renderHeader();
   if (!settings.url || !settings.code) {
     showTab("settings");
-    setSettingsStatus("warn", "Welcome. Add your details and the connection settings to get started.");
+    setSettingsStatus("warn", "Welcome. Add your business details and access code, then tap Test connection.");
   } else {
     renderResult();
   }
