@@ -92,6 +92,11 @@
   .toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(env(safe-area-inset-bottom) + 20px); background: var(--ink); color: var(--bg); padding: 10px 16px; border-radius: 999px; font-size: 15px; z-index: 20; max-width: 90vw; text-align: center; }
   .reply-box textarea { min-height: 160px; }
   .stale { color: var(--warn); font-size: 14px; font-weight: 600; }
+  .actions-list { margin: 10px 0 4px; padding-left: 20px; }
+  .actions-list li { margin: 0 0 14px; }
+  .action-title { font-weight: 600; }
+  .ask { color: var(--warn); font-weight: 600; }
+  .action-links .btn.link { padding: 4px 2px; font-size: 14px; }
   input[type="file"] { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
 </style>
 </head>
@@ -395,12 +400,25 @@
     area.replaceChildren();
     if (!current) return;
 
-    const top = el("div", { class: "panel" });
-    top.append(el("p", { class: "summary", text: current.summary || "Voice note" }));
-    if (current.fileName) top.append(el("p", { class: "small muted", style: "margin:0 0 8px", text: current.fileName }));
+    // 1. What they said
+    const said = el("div", { class: "panel" },
+      el("h3", { text: "What they said" }),
+      current.fileName ? el("p", { class: "small muted", style: "margin:0 0 8px", text: current.fileName }) : null,
+      el("div", { class: "transcript-text", style: "margin-top:0", text: current.transcript })
+    );
+    const wrong = el("input", { type: "text", placeholder: "Wrong word", "aria-label": "Wrong word" });
+    const right = el("input", { type: "text", placeholder: "Correct word", "aria-label": "Correct word" });
+    said.append(el("details", { class: "small", style: "margin-top:12px" },
+      el("summary", { class: "muted", text: "Misheard a word? Fix it" }),
+      el("div", { class: "row", style: "margin-top:8px" }, wrong, right,
+        el("button", { type: "button", class: "btn", onclick: () => fixWord(wrong.value, right.value) }, "Fix"))
+    ));
+    area.append(said);
 
+    // 2. Suggested actions
+    const acts = el("div", { class: "panel" }, el("h3", { text: "Suggested actions" }));
     const used = [
-      ...current.usedWords.map((id) => words.find((w) => w.id === id)).filter(Boolean).map((w) => `Spelling: ${w.text}`),
+      ...current.usedWords.map((id) => words.find((w) => w.id === id)).filter(Boolean).map((w) => "Spelling: " + w.text),
       ...current.usedLessons.map((id) => lessons.find((l) => l.id === id)).filter(Boolean).map((l) => l.text)
     ];
     if (used.length) {
@@ -408,27 +426,26 @@
       const pill = el("button", {
         type: "button", class: "taught", "aria-expanded": "false",
         onclick: () => { list.hidden = !list.hidden; pill.setAttribute("aria-expanded", String(!list.hidden)); }
-      }, `✓ Used ${used.length} ${used.length === 1 ? "thing" : "things"} you taught me`);
-      top.append(pill, list);
-    } else if (words.length || lessons.length) {
-      top.append(el("p", { class: "small muted", style: "margin:0", text: "Nothing you've taught me applied to this one." }));
+      }, "✓ Used " + used.length + (used.length === 1 ? " thing" : " things") + " you taught me");
+      acts.append(pill, list);
     }
-    area.append(top);
-
     if (!current.requests.length) {
-      area.append(notice("good", "No requests found in this voice note. If that's wrong, add one below."));
+      acts.append(el("p", { class: "muted", style: "margin:6px 0 0", text: "Nothing that needs doing. If that's wrong, add one below." }));
+    } else {
+      const ul = el("ul", { class: "actions-list" });
+      current.requests.forEach((r, i) => ul.append(renderAction(r, i)));
+      acts.append(ul);
     }
-
-    current.requests.forEach((r, i) => area.append(renderCard(r, i)));
-
-    area.append(el("div", { class: "row", style: "margin:4px 0 14px" },
-      el("button", { type: "button", class: "btn", onclick: () => openEditor(null) }, "+ Add a missed request"),
+    acts.append(el("div", { class: "row", style: "margin-top:6px" },
+      el("button", { type: "button", class: "btn", onclick: () => openEditor(null) }, "+ Add an action"),
       (words.length || lessons.length) ? el("button", { type: "button", class: "btn", onclick: rerun }, "Read again with what I've learned") : null
     ));
+    area.append(acts);
 
+    // 3. Copy and reply
     if (current.requests.length) {
       area.append(el("div", { class: "row", style: "margin-bottom:12px" },
-        el("button", { type: "button", class: "btn primary", onclick: () => copyText(current.requests.map(requestToText).join("\n\n")) }, "Copy all"),
+        el("button", { type: "button", class: "btn primary", onclick: () => copyText(current.requests.map(requestToText).join("\n\n")) }, "Copy actions"),
         el("button", { type: "button", class: "btn", onclick: draftReply }, current.reply ? "Draft reply again" : "Draft a reply")
       ));
     }
@@ -439,41 +456,26 @@
       ta.addEventListener("input", () => { current.reply = ta.value; saveCurrent(); });
       area.append(el("div", { class: "panel reply-box" },
         el("h3", { text: "Draft reply" }),
-        current.replyStale ? el("p", { class: "stale", text: "You've changed the requests since this was drafted. Draft it again to match." }) : null,
+        current.replyStale ? el("p", { class: "stale", text: "You've changed the actions since this was drafted. Draft it again to match." }) : null,
         ta,
         el("div", { class: "row end", style: "margin-top:8px" },
           el("button", { type: "button", class: "btn primary", onclick: () => copyText(ta.value) }, "Copy reply"))
       ));
     }
-
-    const det = el("details", { class: "panel transcript" },
-      el("summary", { text: "Transcript" }),
-      el("div", { class: "transcript-text", text: current.transcript })
-    );
-    const wrong = el("input", { type: "text", placeholder: "Wrong word", "aria-label": "Wrong word" });
-    const right = el("input", { type: "text", placeholder: "Correct word", "aria-label": "Correct word" });
-    det.append(
-      el("h3", { style: "margin-top:16px", text: "Fix a word" }),
-      el("p", { class: "small muted", style: "margin:0 0 8px", text: "Fixes it everywhere in this voice note." }),
-      el("div", { class: "row" }, wrong, right,
-        el("button", { type: "button", class: "btn", onclick: () => fixWord(wrong.value, right.value) }, "Fix"))
-    );
-    area.append(det);
   }
 
-  function renderCard(r, i) {
-    const dl = el("dl");
-    for (const [k, label] of FIELDS) {
-      if (!r[k]) continue;
-      dl.append(el("dt", { text: label }), el("dd", { class: k === "check" ? "check" : k === "quote" ? "quote" : null, text: k === "quote" ? `“${r[k]}”` : r[k] }));
-    }
-    return el("div", { class: "card" },
-      el("h3", {}, el("span", { class: "num", text: `${i + 1}.` }), r.title || "Request"),
-      dl.childNodes.length ? dl : null,
-      el("div", { class: "row actions" },
+  function renderAction(r, i) {
+    const meta = [r.platform, r.timing].filter(Boolean).join(" · ");
+    return el("li", { class: "action" },
+      el("div", { class: "action-title", text: r.title || "Action" }),
+      meta ? el("div", { class: "small muted", text: meta }) : null,
+      r.details ? el("div", { class: "small", text: r.details }) : null,
+      r.assets ? el("div", { class: "small", text: "Needs: " + r.assets }) : null,
+      r.check ? el("div", { class: "small ask", text: "Ask: " + r.check }) : null,
+      el("div", { class: "row action-links" },
         el("button", { type: "button", class: "btn link", onclick: () => openEditor(r.id) }, "Edit"),
         el("button", { type: "button", class: "btn link", onclick: () => copyText(requestToText(r, i)) }, "Copy"),
-        el("button", { type: "button", class: "btn link danger", onclick: () => removeRequest(r.id) }, "Not a request")
+        el("button", { type: "button", class: "btn link danger", onclick: () => removeRequest(r.id) }, "Not needed")
       )
     );
   }
