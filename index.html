@@ -1,0 +1,750 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Voice notes">
+<meta name="theme-color" content="#ffffff">
+<title>Voice notes</title>
+<style>
+  :root {
+    --ink: #1d1d1f; --quiet: #6e6e73; --line: #e2e2e7; --bg: #f6f6f8; --card: #ffffff;
+    --accent: #3a5bd9; --accent-soft: #eef1fd; --good: #1f7a4d; --good-soft: #e8f5ee;
+    --warn: #9a5b00; --warn-soft: #fff4e0; --bad: #b42318; --bad-soft: #fdecea;
+    --radius: 14px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --ink: #f2f2f7; --quiet: #a1a1aa; --line: #34343a; --bg: #111114; --card: #1c1c21;
+      --accent: #8aa2ff; --accent-soft: #23284a; --good: #6fd3a0; --good-soft: #15301f;
+      --warn: #f2b45a; --warn-soft: #34270f; --bad: #ff8a80; --bad-soft: #3a1714;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--ink); }
+  body {
+    font: 16px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    padding: env(safe-area-inset-top) 0 calc(env(safe-area-inset-bottom) + 24px);
+    -webkit-text-size-adjust: 100%;
+  }
+  .wrap { max-width: 640px; margin: 0 auto; padding: 0 16px; }
+  header { padding: 18px 0 8px; }
+  header h1 { font-size: 22px; margin: 0; }
+  header p { margin: 2px 0 0; color: var(--quiet); font-size: 14px; }
+  nav { display: flex; gap: 6px; margin: 12px 0 16px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 4px; }
+  nav button { flex: 1; border: 0; background: transparent; color: var(--quiet); font: inherit; font-size: 14px; font-weight: 600; padding: 9px 4px; border-radius: 9px; }
+  nav button[aria-current="page"] { background: var(--accent-soft); color: var(--accent); }
+  section[hidden] { display: none; }
+  h2 { font-size: 18px; margin: 22px 0 8px; }
+  h3 { font-size: 16px; margin: 0 0 6px; }
+  .muted { color: var(--quiet); }
+  .small { font-size: 14px; }
+  .panel { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; margin-bottom: 12px; }
+  button.btn, label.btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    font: inherit; font-weight: 600; font-size: 15px; padding: 10px 14px; border-radius: 11px;
+    border: 1px solid var(--line); background: var(--card); color: var(--ink); cursor: pointer;
+  }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .btn.big { width: 100%; padding: 16px; font-size: 17px; }
+  .btn.link { border: 0; background: transparent; color: var(--accent); padding: 6px 4px; }
+  .btn.danger { color: var(--bad); }
+  .btn:disabled { opacity: .5; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .row.end { justify-content: flex-end; }
+  input[type="text"], input[type="url"], input[type="password"], textarea {
+    width: 100%; font: inherit; font-size: 16px; color: var(--ink); background: var(--card);
+    border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px;
+  }
+  textarea { min-height: 84px; resize: vertical; }
+  label.field { display: block; margin: 10px 0; font-size: 14px; font-weight: 600; }
+  label.field span { display: block; font-weight: 400; color: var(--quiet); margin-bottom: 4px; }
+  .status { display: flex; gap: 10px; align-items: center; }
+  .spinner { width: 20px; height: 20px; border: 3px solid var(--accent-soft); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.9s linear infinite; flex: none; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .notice { border-radius: 12px; padding: 12px 14px; margin-bottom: 12px; font-size: 15px; }
+  .notice.error { background: var(--bad-soft); color: var(--bad); }
+  .notice.good { background: var(--good-soft); color: var(--good); }
+  .notice.warn { background: var(--warn-soft); color: var(--warn); }
+  .summary { font-size: 17px; font-weight: 600; margin: 0 0 8px; }
+  .taught { display: inline-flex; align-items: center; gap: 6px; background: var(--good-soft); color: var(--good); border: 0; border-radius: 999px; padding: 5px 12px; font: inherit; font-size: 14px; font-weight: 600; }
+  .taught-list { margin: 8px 0 0; padding-left: 18px; font-size: 14px; color: var(--quiet); }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; margin-bottom: 10px; }
+  .card .num { color: var(--quiet); font-weight: 600; margin-right: 4px; }
+  .card dl { margin: 6px 0 0; display: grid; grid-template-columns: 112px 1fr; gap: 4px 10px; font-size: 15px; }
+  .card dt { color: var(--quiet); }
+  .card dd { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .card dd.check { color: var(--warn); font-weight: 600; }
+  .card dd.quote { font-style: italic; color: var(--quiet); }
+  @media (max-width: 420px) { .card dl { grid-template-columns: 1fr; } .card dt { margin-top: 6px; } }
+  .card .actions { margin-top: 8px; }
+  details.transcript summary { cursor: pointer; font-weight: 600; }
+  .transcript-text { white-space: pre-wrap; margin-top: 10px; font-size: 15px; }
+  .sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; background: var(--card); border-top: 1px solid var(--line); box-shadow: 0 -8px 30px rgba(0,0,0,.15); padding: 18px 16px calc(env(safe-area-inset-bottom) + 18px); }
+  .sheet .wrap { padding: 0; }
+  .item { display: flex; gap: 10px; align-items: flex-start; padding: 10px 0; border-top: 1px solid var(--line); }
+  .item:first-of-type { border-top: 0; }
+  .item .text { flex: 1; overflow-wrap: anywhere; }
+  .item.off .text { color: var(--quiet); text-decoration: line-through; }
+  .item input[type="checkbox"] { width: 22px; height: 22px; margin-top: 2px; flex: none; }
+  .toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(env(safe-area-inset-bottom) + 20px); background: var(--ink); color: var(--bg); padding: 10px 16px; border-radius: 999px; font-size: 15px; z-index: 20; max-width: 90vw; text-align: center; }
+  .reply-box textarea { min-height: 160px; }
+  .stale { color: var(--warn); font-size: 14px; font-weight: 600; }
+  input[type="file"] { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1 id="appTitle">Voice notes</h1>
+    <p id="appSubtitle">Turn a client voice note into a clear list of requests</p>
+  </header>
+
+  <nav aria-label="Sections">
+    <button type="button" data-tab="new" aria-current="page">Voice note</button>
+    <button type="button" data-tab="learned">What I've learned</button>
+    <button type="button" data-tab="settings">Settings</button>
+  </nav>
+
+  <!-- VOICE NOTE -->
+  <section id="tab-new">
+    <div class="panel" id="uploadPanel">
+      <label class="btn primary big" for="fileInput">Choose a voice note</label>
+      <input id="fileInput" type="file" accept="audio/*,.opus,.ogg,.m4a,.mp3,.wav,.webm,.mp4">
+      <p class="small muted" style="margin:10px 0 0">In WhatsApp, press and hold the voice note, tap Forward, tap the Share icon, then Save to Files. Then choose it here.</p>
+    </div>
+    <div id="statusArea"></div>
+    <div id="resultArea"></div>
+  </section>
+
+  <!-- WHAT I'VE LEARNED -->
+  <section id="tab-learned" hidden>
+    <p class="muted small" style="margin-top:0">Everything here is used with every new voice note. Untick anything to stop using it without deleting it.</p>
+
+    <h2>Words</h2>
+    <p class="muted small">Names, brands, products, handles and places, spelled the way they should be.</p>
+    <div class="panel">
+      <div id="wordsList"></div>
+      <div class="row" style="margin-top:10px">
+        <input type="text" id="newWord" placeholder="Add words, separated by commas" style="flex:1;min-width:180px">
+        <button type="button" class="btn" id="addWordBtn">Add</button>
+      </div>
+    </div>
+
+    <h2>Lessons</h2>
+    <p class="muted small">How to read this client's requests, in plain English.</p>
+    <div class="panel">
+      <div id="lessonsList"></div>
+      <textarea id="newLesson" placeholder="e.g. When the client says 'the usual', it means a post on both Instagram and Facebook." style="margin-top:10px"></textarea>
+      <div class="row end" style="margin-top:8px"><button type="button" class="btn" id="addLessonBtn">Add lesson</button></div>
+    </div>
+  </section>
+
+  <!-- SETTINGS -->
+  <section id="tab-settings" hidden>
+    <div class="panel">
+      <h3>Your details</h3>
+      <label class="field">Business name<span>Shown at the top of the app</span><input type="text" id="setBusiness" autocomplete="organization"></label>
+      <label class="field">Client name<span>Used in draft replies</span><input type="text" id="setClient"></label>
+      <label class="field">Reply style<span>How draft replies should sound</span><textarea id="setStyle" placeholder="e.g. Warm and brief, numbered list, sign off with my first name"></textarea></label>
+    </div>
+    <div class="panel">
+      <h3>Connection</h3>
+      <label class="field">Server address<span>From the setup steps</span><input type="url" id="setUrl" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://….supabase.co/functions/v1/voice-notes"></label>
+      <label class="field">Access code<span>From the setup steps</span><input type="password" id="setCode" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+      <div class="row">
+        <button type="button" class="btn primary" id="saveSettingsBtn">Save</button>
+        <button type="button" class="btn" id="testBtn">Test connection</button>
+      </div>
+      <div id="settingsStatus" style="margin-top:10px"></div>
+    </div>
+    <div class="panel">
+      <h3>Backup</h3>
+      <p class="small muted">Words and lessons are saved on this phone only. Copy a backup now and then, and keep it somewhere safe, such as a note.</p>
+      <div class="row">
+        <button type="button" class="btn" id="backupBtn">Copy backup</button>
+        <button type="button" class="btn" id="restoreToggle">Restore from backup</button>
+      </div>
+      <div id="restoreBox" hidden style="margin-top:10px">
+        <textarea id="restoreText" placeholder="Paste a backup here"></textarea>
+        <div class="row end" style="margin-top:8px"><button type="button" class="btn primary" id="restoreBtn">Restore</button></div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<div id="sheetHost"></div>
+
+<script>
+(function () {
+  "use strict";
+
+  // ---------- storage ----------
+  const store = {
+    get(key, fallback) {
+      try { const v = localStorage.getItem(key); return v ? JSON.parse(v) : fallback; }
+      catch (e) { return fallback; }
+    },
+    set(key, value) {
+      try { localStorage.setItem(key, JSON.stringify(value)); return true; }
+      catch (e) { toast("Couldn't save on this phone."); return false; }
+    }
+  };
+
+  let settings = store.get("vn_settings", { business: "", client: "", style: "", url: "", code: "" });
+  let words = store.get("vn_words", []);      // {id, text, on}
+  let lessons = store.get("vn_lessons", []);  // {id, text, on}
+  let current = store.get("vn_current", null);
+  let busy = false;
+
+  const saveSettings = () => store.set("vn_settings", settings);
+  const saveWords = () => store.set("vn_words", words);
+  const saveLessons = () => store.set("vn_lessons", lessons);
+  const saveCurrent = () => store.set("vn_current", current);
+
+  const uid = (p) => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  const activeWords = () => words.filter((w) => w.on);
+  const activeLessons = () => lessons.filter((l) => l.on);
+
+  // ---------- small DOM helpers (text only, never HTML from data) ----------
+  function el(tag, attrs, ...children) {
+    const node = document.createElement(tag);
+    if (attrs) {
+      for (const [k, v] of Object.entries(attrs)) {
+        if (v === null || v === undefined || v === false) continue;
+        if (k === "class") node.className = v;
+        else if (k === "text") node.textContent = v;
+        else if (k.startsWith("on") && typeof v === "function") node.addEventListener(k.slice(2), v);
+        else node.setAttribute(k, v === true ? "" : v);
+      }
+    }
+    for (const c of children.flat()) {
+      if (c === null || c === undefined || c === false) continue;
+      node.append(c instanceof Node ? c : document.createTextNode(String(c)));
+    }
+    return node;
+  }
+  const $ = (id) => document.getElementById(id);
+
+  let toastTimer = null;
+  function toast(msg) {
+    document.querySelectorAll(".toast").forEach((t) => t.remove());
+    const t = el("div", { class: "toast", role: "status", text: msg });
+    document.body.append(t);
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.remove(), 2600);
+  }
+
+  async function copyText(text) {
+    try { await navigator.clipboard.writeText(text); toast("Copied"); return; } catch (e) { /* fall back */ }
+    const ta = el("textarea", { style: "position:fixed;top:-1000px;opacity:0" });
+    ta.value = text;
+    document.body.append(ta);
+    ta.select();
+    try { document.execCommand("copy"); toast("Copied"); } catch (e) { toast("Couldn't copy. Select the text and copy it yourself."); }
+    ta.remove();
+  }
+
+  // ---------- server ----------
+  async function api(body, isForm) {
+    if (!settings.url || !settings.code) throw new Error("Add the server address and access code in Settings first.");
+    const headers = { "x-access-code": settings.code };
+    if (!isForm) headers["Content-Type"] = "application/json";
+    let res;
+    try {
+      res = await fetch(settings.url, { method: "POST", headers, body: isForm ? body : JSON.stringify(body) });
+    } catch (e) {
+      throw new Error("Couldn't reach the server. Check your internet connection and try again.");
+    }
+    let data = {};
+    try { data = await res.json(); } catch (e) { /* ignore */ }
+    if (!res.ok || data.error) throw new Error(data.error || `Something went wrong (error ${res.status}).`);
+    return data;
+  }
+
+  // ---------- tabs ----------
+  function showTab(name) {
+    document.querySelectorAll("nav button").forEach((b) => {
+      if (b.dataset.tab === name) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
+    });
+    ["new", "learned", "settings"].forEach((t) => { $("tab-" + t).hidden = t !== name; });
+    if (name === "learned") renderLearned();
+    if (name === "settings") fillSettings();
+    window.scrollTo(0, 0);
+  }
+  document.querySelectorAll("nav button").forEach((b) => b.addEventListener("click", () => showTab(b.dataset.tab)));
+
+  function renderHeader() {
+    $("appTitle").textContent = settings.business ? settings.business : "Voice notes";
+    $("appSubtitle").textContent = settings.client
+      ? `Voice notes from ${settings.client}, turned into clear requests`
+      : "Turn a client voice note into a clear list of requests";
+  }
+
+  // ---------- processing ----------
+  function setStatus(node) {
+    const area = $("statusArea");
+    area.replaceChildren();
+    if (node) area.append(node);
+  }
+  const working = (msg) => el("div", { class: "panel status" }, el("div", { class: "spinner", "aria-hidden": "true" }), el("div", { text: msg }));
+  const notice = (kind, msg) => el("div", { class: "notice " + kind, role: kind === "error" ? "alert" : "status", text: msg });
+
+  $("fileInput").addEventListener("change", (e) => {
+    const file = e.target.files && e.target.files[0];
+    e.target.value = "";
+    if (file) processFile(file);
+  });
+
+  function includesWord(text, word) {
+    return text.toLowerCase().includes(word.toLowerCase());
+  }
+
+  function buildCurrent(transcript, result, extra) {
+    const usedLessons = (result.used_lesson_ids || []).filter((id) => lessons.some((l) => l.id === id && l.on));
+    const usedWords = activeWords().filter((w) => includesWord(transcript, w.text)).map((w) => w.id);
+    return Object.assign({
+      createdAt: Date.now(),
+      transcript,
+      summary: result.summary || "",
+      hasRequests: !!result.has_requests && (result.requests || []).length > 0,
+      requests: (result.requests || []).map((r) => ({
+        id: uid("r"),
+        title: r.title || "", platform: r.platform || "", details: r.details || "",
+        assets: r.assets || "", timing: r.timing || "", check: r.check || "", quote: r.quote || ""
+      })),
+      usedLessons, usedWords,
+      reply: "", replyStale: false
+    }, extra || {});
+  }
+
+  async function processFile(file) {
+    if (busy) return;
+    if (!settings.url || !settings.code) { showTab("settings"); setSettingsStatus("warn", "Add the server address and access code first."); return; }
+    if (file.size > 25 * 1024 * 1024) { setStatus(notice("error", "That file is over 25 MB, which is too big. Voice notes are usually much smaller, so check it's the right file.")); return; }
+    busy = true;
+    $("resultArea").replaceChildren();
+    setStatus(working("Listening and writing it out… this can take up to a minute."));
+    const fd = new FormData();
+    fd.append("file", file, file.name || "voice-note.ogg");
+    fd.append("words", JSON.stringify(activeWords().map((w) => w.text)));
+    fd.append("lessons", JSON.stringify(activeLessons().map((l) => ({ id: l.id, text: l.text }))));
+    try {
+      const data = await api(fd, true);
+      if (!data.transcript) {
+        setStatus(notice("warn", "No speech could be picked up from that recording. Check it plays, then try again."));
+        return;
+      }
+      current = buildCurrent(data.transcript, data.result, { fileName: file.name || "" });
+      saveCurrent();
+      setStatus(null);
+      renderResult();
+    } catch (e) {
+      setStatus(notice("error", "That voice note couldn't be processed. " + e.message));
+    } finally {
+      busy = false;
+    }
+  }
+
+  async function rerun() {
+    if (busy || !current) return;
+    if (current.requests.length && !confirm("Read this voice note again using everything you've taught me? Your edits to these requests will be replaced.")) return;
+    busy = true;
+    setStatus(working("Reading it again with what you've taught me…"));
+    try {
+      const data = await api({
+        action: "interpret",
+        transcript: current.transcript,
+        words: activeWords().map((w) => w.text),
+        lessons: activeLessons().map((l) => ({ id: l.id, text: l.text }))
+      });
+      current = buildCurrent(current.transcript, data.result, { fileName: current.fileName || "", rerun: true });
+      saveCurrent();
+      setStatus(null);
+      renderResult();
+      toast("Done");
+    } catch (e) {
+      setStatus(notice("error", "Couldn't read it again. " + e.message));
+    } finally {
+      busy = false;
+    }
+  }
+
+  // ---------- result ----------
+  const FIELDS = [
+    ["platform", "Platform"], ["details", "Details"], ["assets", "Assets"],
+    ["timing", "Timing"], ["check", "Check with client"], ["quote", "From the recording"]
+  ];
+
+  function requestToText(r, i) {
+    const lines = [`${i + 1}. ${r.title || "Request"}`];
+    for (const [k, label] of FIELDS) {
+      if (k === "quote") continue;
+      if (r[k]) lines.push(`   ${label}: ${r[k]}`);
+    }
+    return lines.join("\n");
+  }
+
+  function markReplyStale() {
+    if (current && current.reply) current.replyStale = true;
+  }
+
+  function renderResult() {
+    const area = $("resultArea");
+    area.replaceChildren();
+    if (!current) return;
+
+    const top = el("div", { class: "panel" });
+    top.append(el("p", { class: "summary", text: current.summary || "Voice note" }));
+    if (current.fileName) top.append(el("p", { class: "small muted", style: "margin:0 0 8px", text: current.fileName }));
+
+    const used = [
+      ...current.usedWords.map((id) => words.find((w) => w.id === id)).filter(Boolean).map((w) => `Spelling: ${w.text}`),
+      ...current.usedLessons.map((id) => lessons.find((l) => l.id === id)).filter(Boolean).map((l) => l.text)
+    ];
+    if (used.length) {
+      const list = el("ul", { class: "taught-list", hidden: true }, used.map((u) => el("li", { text: u })));
+      const pill = el("button", {
+        type: "button", class: "taught", "aria-expanded": "false",
+        onclick: () => { list.hidden = !list.hidden; pill.setAttribute("aria-expanded", String(!list.hidden)); }
+      }, `✓ Used ${used.length} ${used.length === 1 ? "thing" : "things"} you taught me`);
+      top.append(pill, list);
+    } else if (words.length || lessons.length) {
+      top.append(el("p", { class: "small muted", style: "margin:0", text: "Nothing you've taught me applied to this one." }));
+    }
+    area.append(top);
+
+    if (!current.requests.length) {
+      area.append(notice("good", "No requests found in this voice note. If that's wrong, add one below."));
+    }
+
+    current.requests.forEach((r, i) => area.append(renderCard(r, i)));
+
+    area.append(el("div", { class: "row", style: "margin:4px 0 14px" },
+      el("button", { type: "button", class: "btn", onclick: () => openEditor(null) }, "+ Add a missed request"),
+      (words.length || lessons.length) ? el("button", { type: "button", class: "btn", onclick: rerun }, "Read again with what I've learned") : null
+    ));
+
+    if (current.requests.length) {
+      area.append(el("div", { class: "row", style: "margin-bottom:12px" },
+        el("button", { type: "button", class: "btn primary", onclick: () => copyText(current.requests.map(requestToText).join("\n\n")) }, "Copy all"),
+        el("button", { type: "button", class: "btn", onclick: draftReply }, current.reply ? "Draft reply again" : "Draft a reply")
+      ));
+    }
+
+    if (current.reply) {
+      const ta = el("textarea", { "aria-label": "Draft reply" });
+      ta.value = current.reply;
+      ta.addEventListener("input", () => { current.reply = ta.value; saveCurrent(); });
+      area.append(el("div", { class: "panel reply-box" },
+        el("h3", { text: "Draft reply" }),
+        current.replyStale ? el("p", { class: "stale", text: "You've changed the requests since this was drafted. Draft it again to match." }) : null,
+        ta,
+        el("div", { class: "row end", style: "margin-top:8px" },
+          el("button", { type: "button", class: "btn primary", onclick: () => copyText(ta.value) }, "Copy reply"))
+      ));
+    }
+
+    const det = el("details", { class: "panel transcript" },
+      el("summary", { text: "Transcript" }),
+      el("div", { class: "transcript-text", text: current.transcript })
+    );
+    const wrong = el("input", { type: "text", placeholder: "Wrong word", "aria-label": "Wrong word" });
+    const right = el("input", { type: "text", placeholder: "Correct word", "aria-label": "Correct word" });
+    det.append(
+      el("h3", { style: "margin-top:16px", text: "Fix a word" }),
+      el("p", { class: "small muted", style: "margin:0 0 8px", text: "Fixes it everywhere in this voice note." }),
+      el("div", { class: "row" }, wrong, right,
+        el("button", { type: "button", class: "btn", onclick: () => fixWord(wrong.value, right.value) }, "Fix"))
+    );
+    area.append(det);
+  }
+
+  function renderCard(r, i) {
+    const dl = el("dl");
+    for (const [k, label] of FIELDS) {
+      if (!r[k]) continue;
+      dl.append(el("dt", { text: label }), el("dd", { class: k === "check" ? "check" : k === "quote" ? "quote" : null, text: k === "quote" ? `“${r[k]}”` : r[k] }));
+    }
+    return el("div", { class: "card" },
+      el("h3", {}, el("span", { class: "num", text: `${i + 1}.` }), r.title || "Request"),
+      dl.childNodes.length ? dl : null,
+      el("div", { class: "row actions" },
+        el("button", { type: "button", class: "btn link", onclick: () => openEditor(r.id) }, "Edit"),
+        el("button", { type: "button", class: "btn link", onclick: () => copyText(requestToText(r, i)) }, "Copy"),
+        el("button", { type: "button", class: "btn link danger", onclick: () => removeRequest(r.id) }, "Not a request")
+      )
+    );
+  }
+
+  // ---------- corrections ----------
+  function openEditor(id) {
+    const existing = id ? current.requests.find((r) => r.id === id) : null;
+    const draft = existing ? Object.assign({}, existing) : { id: uid("r"), title: "", platform: "", details: "", assets: "", timing: "", check: "", quote: "" };
+    const inputs = {};
+    const form = el("div", { class: "wrap" },
+      el("h3", { text: existing ? "Edit request" : "Add a missed request" }));
+    [["title", "Request"], ["platform", "Platform"], ["details", "Details"], ["assets", "Assets"], ["timing", "Timing"], ["check", "Check with client"]].forEach(([k, label]) => {
+      const input = k === "details" ? el("textarea", { style: "min-height:64px" }) : el("input", { type: "text" });
+      input.value = draft[k] || "";
+      inputs[k] = input;
+      form.append(el("label", { class: "field" }, label, input));
+    });
+    form.append(el("div", { class: "row end" },
+      el("button", { type: "button", class: "btn", onclick: closeSheet }, "Cancel"),
+      el("button", {
+        type: "button", class: "btn primary", onclick: () => {
+          for (const k of Object.keys(inputs)) draft[k] = inputs[k].value.trim();
+          if (!draft.title) { toast("Give the request a short name."); return; }
+          closeSheet();
+          if (existing) {
+            const before = Object.assign({}, existing);
+            const changed = Object.keys(inputs).some((k) => (before[k] || "") !== draft[k]);
+            if (!changed) return;
+            Object.assign(existing, draft);
+            markReplyStale(); saveCurrent(); renderResult();
+            askRemember("edit", strip(before), strip(existing));
+          } else {
+            current.requests.push(draft);
+            current.hasRequests = true;
+            markReplyStale(); saveCurrent(); renderResult();
+            askRemember("add", null, strip(draft));
+          }
+        }
+      }, "Save")
+    ));
+    openSheet(form);
+    const first = inputs.title;
+    setTimeout(() => first.focus(), 50);
+  }
+
+  function strip(r) {
+    const { id, ...rest } = r;
+    return rest;
+  }
+
+  function removeRequest(id) {
+    const idx = current.requests.findIndex((r) => r.id === id);
+    if (idx < 0) return;
+    const removed = current.requests.splice(idx, 1)[0];
+    markReplyStale(); saveCurrent(); renderResult();
+    askRemember("removed", strip(removed), "Not a real request");
+  }
+
+  function fixWord(wrong, right) {
+    wrong = (wrong || "").trim(); right = (right || "").trim();
+    if (!wrong || !right) { toast("Fill in both words."); return; }
+    const re = new RegExp(wrong.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi");
+    if (!re.test(current.transcript)) { toast(`"${wrong}" isn't in the transcript.`); return; }
+    current.transcript = current.transcript.replace(re, right);
+    current.requests.forEach((r) => { for (const [k] of FIELDS) if (r[k]) r[k] = r[k].replace(re, right); });
+    markReplyStale(); saveCurrent(); renderResult();
+    if (words.some((w) => w.text.toLowerCase() === right.toLowerCase())) { toast("Fixed"); return; }
+    showRemember({ kind: "word", text: right }, `You changed "${wrong}" to "${right}".`);
+  }
+
+  // ---------- remember this? ----------
+  async function askRemember(type, original, corrected) {
+    const sheet = el("div", { class: "wrap" },
+      el("div", { class: "status" }, el("div", { class: "spinner", "aria-hidden": "true" }), el("div", { text: "Is there something to remember for next time?" })),
+      el("div", { class: "row end", style: "margin-top:10px" }, el("button", { type: "button", class: "btn", onclick: closeSheet }, "Skip"))
+    );
+    openSheet(sheet);
+    const token = sheetToken;
+    try {
+      const data = await api({ action: "suggest", type, original, corrected, transcript: current ? current.transcript : "" });
+      if (token !== sheetToken) return; // closed or replaced meanwhile
+      const s = data.suggestion || {};
+      if (s.kind === "none" || !s.text) {
+        closeSheet();
+        toast("Changed just for this voice note");
+        return;
+      }
+      showRemember(s, null);
+    } catch (e) {
+      if (token !== sheetToken) return;
+      closeSheet();
+      toast("Saved your change. Couldn't suggest a lesson just now.");
+    }
+  }
+
+  function showRemember(s, context) {
+    const ta = el("textarea", { "aria-label": "What to remember" });
+    ta.value = s.text;
+    const kindLabel = s.kind === "word" ? "Remember this spelling?" : "Remember this for next time?";
+    const sheet = el("div", { class: "wrap" },
+      el("h3", { text: kindLabel }),
+      context ? el("p", { class: "small muted", style: "margin:0 0 8px", text: context }) : null,
+      el("p", { class: "small muted", style: "margin:0 0 8px", text: s.kind === "word" ? "It will be spelled like this in future voice notes. You can change it first." : "Here's what I'd remember. Change the wording if it's not quite right." }),
+      ta,
+      el("div", { class: "row end", style: "margin-top:10px" },
+        el("button", { type: "button", class: "btn", onclick: () => { closeSheet(); toast("Changed just for this voice note"); } }, "Just this once"),
+        el("button", {
+          type: "button", class: "btn primary", onclick: () => {
+            const text = ta.value.trim();
+            if (!text) { toast("Nothing to save."); return; }
+            if (s.kind === "word") { words.push({ id: uid("w"), text, on: true }); saveWords(); }
+            else { lessons.push({ id: uid("L"), text, on: true }); saveLessons(); }
+            closeSheet();
+            renderResult();
+            toast("Saved. I'll use this next time.");
+          }
+        }, "Remember")
+      )
+    );
+    openSheet(sheet);
+  }
+
+  // ---------- reply ----------
+  async function draftReply() {
+    if (busy || !current || !current.requests.length) return;
+    busy = true;
+    setStatus(working("Drafting a reply…"));
+    try {
+      const data = await api({
+        action: "reply",
+        clientName: settings.client,
+        style: settings.style,
+        requests: current.requests.map(({ id, quote, ...rest }) => rest)
+      });
+      current.reply = data.reply || "";
+      current.replyStale = false;
+      saveCurrent();
+      setStatus(null);
+      renderResult();
+    } catch (e) {
+      setStatus(notice("error", "Couldn't draft a reply. " + e.message));
+    } finally {
+      busy = false;
+    }
+  }
+
+  // ---------- bottom sheet ----------
+  let sheetToken = 0;
+  function openSheet(content) {
+    sheetToken++;
+    const host = $("sheetHost");
+    host.replaceChildren(el("div", { class: "sheet", role: "dialog", "aria-modal": "true" }, content));
+  }
+  function closeSheet() {
+    sheetToken++;
+    $("sheetHost").replaceChildren();
+  }
+
+  // ---------- what I've learned ----------
+  function renderList(container, list, save, emptyText) {
+    container.replaceChildren();
+    if (!list.length) { container.append(el("p", { class: "muted small", style: "margin:0", text: emptyText })); return; }
+    list.forEach((item) => {
+      const cb = el("input", { type: "checkbox", "aria-label": "Use this" });
+      cb.checked = !!item.on;
+      cb.addEventListener("change", () => { item.on = cb.checked; save(); renderLearned(); });
+      const text = el("div", { class: "text", text: item.text });
+      const row = el("div", { class: "item" + (item.on ? "" : " off") }, cb, text,
+        el("button", {
+          type: "button", class: "btn link", onclick: () => {
+            const next = prompt("Edit", item.text);
+            if (next === null) return;
+            const t = next.trim();
+            if (!t) return;
+            item.text = t; save(); renderLearned();
+          }
+        }, "Edit"),
+        el("button", {
+          type: "button", class: "btn link danger", onclick: () => {
+            if (!confirm("Delete this? It won't be used again.")) return;
+            const idx = list.indexOf(item);
+            if (idx >= 0) list.splice(idx, 1);
+            save(); renderLearned();
+          }
+        }, "Delete")
+      );
+      container.append(row);
+    });
+  }
+
+  function renderLearned() {
+    renderList($("wordsList"), words, saveWords, "No words yet. Add the client's business name, products and staff names to help with spelling.");
+    renderList($("lessonsList"), lessons, saveLessons, "No lessons yet. Correct a voice note and choose Remember, or add one here.");
+  }
+
+  $("addWordBtn").addEventListener("click", () => {
+    const parts = $("newWord").value.split(",").map((s) => s.trim()).filter(Boolean);
+    if (!parts.length) return;
+    parts.forEach((t) => { if (!words.some((w) => w.text.toLowerCase() === t.toLowerCase())) words.push({ id: uid("w"), text: t, on: true }); });
+    $("newWord").value = "";
+    saveWords(); renderLearned(); toast("Added");
+  });
+  $("addLessonBtn").addEventListener("click", () => {
+    const t = $("newLesson").value.trim();
+    if (!t) return;
+    lessons.push({ id: uid("L"), text: t, on: true });
+    $("newLesson").value = "";
+    saveLessons(); renderLearned(); toast("Added");
+  });
+
+  // ---------- settings ----------
+  function fillSettings() {
+    $("setBusiness").value = settings.business || "";
+    $("setClient").value = settings.client || "";
+    $("setStyle").value = settings.style || "";
+    $("setUrl").value = settings.url || "";
+    $("setCode").value = settings.code || "";
+  }
+  function setSettingsStatus(kind, msg) {
+    const s = $("settingsStatus");
+    s.replaceChildren();
+    if (msg) s.append(notice(kind, msg));
+  }
+  function readSettings() {
+    settings.business = $("setBusiness").value.trim();
+    settings.client = $("setClient").value.trim();
+    settings.style = $("setStyle").value.trim();
+    settings.url = $("setUrl").value.trim();
+    settings.code = $("setCode").value.trim();
+  }
+  $("saveSettingsBtn").addEventListener("click", () => {
+    readSettings();
+    if (settings.url && !/^https:\/\//i.test(settings.url)) { setSettingsStatus("error", "The server address should start with https://"); return; }
+    saveSettings(); renderHeader();
+    setSettingsStatus("good", "Saved.");
+  });
+  $("testBtn").addEventListener("click", async () => {
+    readSettings();
+    if (settings.url && !/^https:\/\//i.test(settings.url)) { setSettingsStatus("error", "The server address should start with https://"); return; }
+    saveSettings(); renderHeader();
+    setSettingsStatus("warn", "Testing…");
+    try { await api({ action: "ping" }); setSettingsStatus("good", "Connected. You're ready to go."); }
+    catch (e) { setSettingsStatus("error", e.message); }
+  });
+  $("backupBtn").addEventListener("click", () => {
+    copyText(JSON.stringify({ app: "voice-notes", savedAt: new Date().toISOString(), words, lessons }));
+  });
+  $("restoreToggle").addEventListener("click", () => { $("restoreBox").hidden = !$("restoreBox").hidden; });
+  $("restoreBtn").addEventListener("click", () => {
+    let data;
+    try { data = JSON.parse($("restoreText").value); } catch (e) { toast("That doesn't look like a backup."); return; }
+    if (!data || !Array.isArray(data.words) || !Array.isArray(data.lessons)) { toast("That doesn't look like a backup."); return; }
+    if (!confirm("Replace the words and lessons on this phone with the backup?")) return;
+    const clean = (list, p) => list.filter((x) => x && typeof x.text === "string" && x.text.trim())
+      .map((x) => ({ id: typeof x.id === "string" ? x.id : uid(p), text: x.text.trim(), on: x.on !== false }));
+    words = clean(data.words, "w"); lessons = clean(data.lessons, "L");
+    saveWords(); saveLessons();
+    $("restoreText").value = ""; $("restoreBox").hidden = true;
+    toast("Restored");
+  });
+
+  // ---------- start ----------
+  renderHeader();
+  if (!settings.url || !settings.code) {
+    showTab("settings");
+    setSettingsStatus("warn", "Welcome. Add your details and the connection settings to get started.");
+  } else {
+    renderResult();
+  }
+})();
+</script>
+</body>
+</html>
