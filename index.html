@@ -156,7 +156,7 @@
       <h3>Your details</h3>
       <label class="field">Business name<span>Shown at the top of the app</span><input type="text" id="setBusiness" autocomplete="organization"></label>
       <label class="field">Client name<span>Used in draft replies</span><input type="text" id="setClient"></label>
-      <label class="field">Reply style<span>How draft replies should sound</span><textarea id="setStyle" placeholder="e.g. Warm and brief, numbered list, sign off with my first name"></textarea></label>
+      <label class="field">Tone for replies<span>Sent to ChatGPT or Claude every time you copy</span><textarea id="setStyle" style="min-height:120px"></textarea></label>
     </div>
     <div class="panel">
       <details class="small muted" style="margin:0 0 12px"><summary>Advanced (not normally needed)</summary><label class="field">Server address<input type="url" id="setUrl" autocomplete="off" autocapitalize="off" spellcheck="false"></label><label class="field">Access code<input type="password" id="setCode" autocomplete="off" autocapitalize="off" spellcheck="false"></label></details>
@@ -188,7 +188,7 @@
   "use strict";
 
   // ---------- auto-update: load the newest version if this copy is out of date ----------
-  const APP_VERSION = "12";
+  const APP_VERSION = "13";
   fetch(location.pathname + "?check=" + Date.now(), { cache: "no-store" })
     .then((r) => r.text())
     .then((t) => {
@@ -215,8 +215,10 @@
   };
 
   const DEFAULT_URL = "https://pmrnfhjrrnholxxegrvb.supabase.co/functions/v1/voice-notes";
+  const DEFAULT_TONE = "The client is always right. Anything written to the client must be super professional, calm, warm and positive, however difficult, demanding or unclear they are being. Never defensive, never argue, never point out their mistakes. Thank them, reassure them, and confirm clearly what I will do.";
   let settings = store.get("vn_settings", { business: "", client: "", style: "", url: "", code: "" });
   if (!settings.url) settings.url = DEFAULT_URL;
+  if (!settings.style) settings.style = DEFAULT_TONE;
   let words = store.get("vn_words", []);      // {id, text, on}
   let lessons = store.get("vn_lessons", []);  // {id, text, on}
   let current = store.get("vn_current", null);
@@ -429,6 +431,7 @@
     return "I run a social media management business. " + who.charAt(0).toUpperCase() + who.slice(1) +
       " sent me a WhatsApp voice note. Please help me action " + (list.length === 1 ? "this request" : "these requests") +
       ". Suggest the steps, and draft any post copy or reply to the client that I need. UK English.\n\n" +
+      "Tone for anything written to the client: " + (settings.style || DEFAULT_TONE) + "\n\n" +
       (list.length === 1 ? "The request:\n" : "The requests:\n") + list.map(pointText).join("\n\n") +
       "\n\nWhat the client said in full:\n\"" + current.transcript + "\"";
   }
@@ -485,7 +488,8 @@
     if (current.requests.length) {
       area.append(el("div", { class: "panel" },
         el("button", { type: "button", class: "btn primary big", onclick: () => copyText(aiPrompt(current.requests)) }, "Copy all for ChatGPT or Claude"),
-        el("p", { class: "small muted", style: "margin:10px 0 0", text: "Copies every point with your notes and what the client said. Paste it into ChatGPT or Claude and it will help you action them." })
+        el("p", { class: "small muted", style: "margin:10px 0 0", text: "Copies every point with your notes and what the client said. Paste it into ChatGPT or Claude and it will help you action them." }),
+        toneBox()
       ));
     }
   }
@@ -496,6 +500,18 @@
     current.requests.push({ id: uid("r"), title: t, platform: "", details: "", assets: "", timing: "", check: "", quote: "", notes: "" });
     current.hasRequests = true;
     saveCurrent(); renderResult(); toast("Added");
+  }
+
+  function toneBox() {
+    const ta = el("textarea", { "aria-label": "Tone for replies", style: "min-height:110px;margin-top:8px;font-size:15px" });
+    ta.value = settings.style || DEFAULT_TONE;
+    ta.addEventListener("input", () => { settings.style = ta.value; saveSettings(); });
+    return el("details", { class: "small", style: "margin-top:12px" },
+      el("summary", { class: "muted", text: "Tone for replies (tap to change)" }),
+      ta,
+      el("div", { class: "row", style: "margin-top:6px" },
+        el("button", { type: "button", class: "btn link", onclick: () => { ta.value = DEFAULT_TONE; settings.style = DEFAULT_TONE; saveSettings(); toast("Reset"); } }, "Reset to default"))
+    );
   }
 
   function renderAction(r, i) {
@@ -737,7 +753,7 @@
   function readSettings() {
     settings.business = $("setBusiness").value.trim();
     settings.client = $("setClient").value.trim();
-    settings.style = $("setStyle").value.trim();
+    settings.style = $("setStyle").value.trim() || DEFAULT_TONE;
     settings.url = $("setUrl").value.trim() || DEFAULT_URL;
     settings.code = $("setCode").value.trim();
   }
