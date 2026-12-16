@@ -186,7 +186,7 @@
   "use strict";
 
   // ---------- auto-update: load the newest version if this copy is out of date ----------
-  const APP_VERSION = "9";
+  const APP_VERSION = "10";
   fetch(location.pathname + "?check=" + Date.now(), { cache: "no-store" })
     .then((r) => r.text())
     .then((t) => {
@@ -472,8 +472,9 @@
       current.requests.forEach((r, i) => ul.append(renderAction(r, i)));
       acts.append(ul);
     }
-    acts.append(el("div", { class: "row", style: "margin-top:6px" },
-      el("button", { type: "button", class: "btn", onclick: () => openEditor(null) }, "+ Add a point"),
+    const addBox = el("textarea", { class: "notes", placeholder: "Missed something? Type it here in your own words", "aria-label": "Add a point" });
+    acts.append(addBox, el("div", { class: "row", style: "margin-top:6px" },
+      el("button", { type: "button", class: "btn", onclick: () => addPoint(addBox.value) }, "+ Add point"),
       (words.length || lessons.length) ? el("button", { type: "button", class: "btn", onclick: rerun }, "Read again with what I've learned") : null
     ));
     area.append(acts);
@@ -485,6 +486,14 @@
         el("p", { class: "small muted", style: "margin:10px 0 0", text: "Copies every point with your notes and what the client said. Paste it into ChatGPT or Claude and it will help you action them." })
       ));
     }
+  }
+
+  function addPoint(text) {
+    const t = (text || "").trim();
+    if (!t) { toast("Type the point first."); return; }
+    current.requests.push({ id: uid("r"), title: t, platform: "", details: "", assets: "", timing: "", check: "", quote: "", notes: "" });
+    current.hasRequests = true;
+    saveCurrent(); renderResult(); toast("Added");
   }
 
   function renderAction(r, i) {
