@@ -199,7 +199,7 @@
   "use strict";
 
   // ---------- auto-update: load the newest version if this copy is out of date ----------
-  const APP_VERSION = "18";
+  const APP_VERSION = "19";
   fetch(location.pathname + "?check=" + Date.now(), { cache: "no-store" })
     .then((r) => r.text())
     .then((t) => {
@@ -352,7 +352,8 @@
         assets: r.assets || "", timing: r.timing || "", check: r.check || "", quote: r.quote || ""
       })),
       usedLessons, usedWords,
-      reply: "", replyStale: false
+      reply: "", replyStale: false,
+      readingFailed: !!result.reading_failed
     }, extra || {});
   }
 
@@ -361,7 +362,7 @@
     if (file.size > 25 * 1024 * 1024) { setStatus(notice("error", "That file is over 25 MB, which is too big. Voice notes are usually much smaller, so check it's the right file.")); return; }
     busy = true;
     $("resultArea").replaceChildren();
-    setStatus(working("Listening and writing it out… this can take up to a minute."));
+    setStatus(working("Listening and writing it out… this usually takes 20 to 40 seconds."));
     const fd = new FormData();
     fd.append("file", file, file.name || "voice-note.ogg");
     fd.append("words", JSON.stringify(activeWords().map((w) => w.text)));
@@ -442,7 +443,7 @@
     const who = settings.client ? "my client " + settings.client : "a client";
     return "Context: this is a WhatsApp voice note from " + who + ". I run their social media.\n\n" +
       "What they said:\n\"" + current.transcript + "\"\n\n" +
-      (list.length === 1 ? "The point and my notes:\n" : "The points and my notes:\n") + list.map(pointText).join("\n\n") + "\n\n" +
+      (list.length === 1 ? "The point and my notes:\n" : "The points and my notes:\n") + (list.length ? list.map(pointText).join("\n\n") : "(none picked out yet, please work them out from what they said)") + "\n\n" +
       "What I'd like: help me deal with " + (list.length === 1 ? "this point" : "these points") + ". For each one, suggest what I should do next, taking my notes into account, " +
       "and where it helps, draft a short WhatsApp reply to the client. Keep it brief. " +
       "Don't ask me questions unless something essential is genuinely missing, and if so ask just one, clearly.\n\n" +
@@ -484,7 +485,9 @@
       acts.append(pill, list);
     }
     if (!current.requests.length) {
-      acts.append(el("p", { class: "muted", style: "margin:6px 0 0", text: "Nothing that needs doing. If that's wrong, add a point below." }));
+      acts.append(el("p", { class: "muted", style: "margin:6px 0 0", text: current.readingFailed
+        ? "Couldn't pick out the points this time. You can still copy everything below, or add points yourself."
+        : "Nothing that needs doing. If that's wrong, add a point below." }));
     } else {
       const ul = el("ul", { class: "actions-list" });
       current.requests.forEach((r, i) => ul.append(renderAction(r, i)));
@@ -497,7 +500,7 @@
     area.append(acts);
 
     // 3. Copy everything for ChatGPT or Claude
-    if (current.requests.length) {
+    if (current.transcript) {
       area.append(el("div", { class: "panel" },
         el("button", { type: "button", class: "btn primary big", onclick: () => copyText(aiPrompt(current.requests)) }, "Copy all for ChatGPT or Claude"),
         el("p", { class: "small muted", style: "margin:10px 0 0", text: "Copies the message, the points and your notes. Paste it into ChatGPT or Claude and it will suggest next steps and draft calm replies." }),
@@ -822,7 +825,7 @@
     let seen = null;
     try { seen = localStorage.getItem("vn_seen_version"); } catch (e) { /* ignore */ }
     const markSeen = () => { try { localStorage.setItem("vn_seen_version", APP_VERSION); } catch (e) { /* ignore */ } };
-    if (!settings.business) { markSeen(); return; }
+    if (seen === null) { markSeen(); return; }
     if (seen === APP_VERSION || !WHATS_NEW) return;
     const card = el("div", { class: "notice good", role: "status" },
       el("strong", { text: "Updated: " }), WHATS_NEW,
@@ -831,15 +834,25 @@
     $("tab-new").prepend(card);
   }
 
+  // ---------- install tip (only in Safari, before it's on the home screen) ----------
+  function showInstallTip() {
+    const standalone = window.navigator.standalone === true || (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches);
+    const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+    let dismissed = false;
+    try { dismissed = localStorage.getItem("vn_install_tip") === "1"; } catch (e) { /* ignore */ }
+    if (standalone || !ios || dismissed) return;
+    const card = el("div", { class: "notice warn", role: "status" },
+      el("strong", { text: "Tip: " }), "tap the Share button at the bottom of Safari, then “Add to Home Screen”. It will then open like an app.",
+      el("div", { class: "row end", style: "margin-top:8px" },
+        el("button", { type: "button", class: "btn", onclick: () => { try { localStorage.setItem("vn_install_tip", "1"); } catch (e) { /* ignore */ } card.remove(); } }, "OK")));
+    $("tab-new").prepend(card);
+  }
+
   // ---------- start ----------
   renderHeader();
-  if (!settings.business) {
-    showTab("settings");
-    setSettingsStatus("warn", "Welcome. Add your business name and your client's name, then tap Save.");
-  } else {
-    renderResult();
-    showWhatsNew();
-  }
+  renderResult();
+  showWhatsNew();
+  showInstallTip();
 })();
 </script>
 </body>
